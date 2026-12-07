@@ -20,6 +20,13 @@ It is and will continue to be necessary for software written in memory safe by d
 
 ## Go
 
+* Follow the [pointer passing rules in the cgo documentation](https://pkg.go.dev/cmd/cgo#hdr-Passing_pointers). A Go pointer passed to C must not point to memory that holds unpinned Go pointers, and C code must not keep a copy of it after the call returns unless the memory is pinned.
+* To let C hold a reference to a Go value across calls, pass a [`runtime/cgo.Handle`](https://pkg.go.dev/runtime/cgo#Handle) instead of a pointer, and call `Delete` once C no longer holds the handle. Use [`runtime.Pinner`](https://pkg.go.dev/runtime#Pinner) only when C must keep a Go pointer.
+* Memory allocated with `C.malloc` or `C.CString` is not managed by the garbage collector and must be released with `C.free`.
+* Keep the runtime pointer checks enabled. `GODEBUG=cgocheck=1` is the default; do not set it to `0` outside of benchmarking. Build test binaries with `GOEXPERIMENT=cgocheck2` for complete checking. The checks can be bypassed through `unsafe`, so they do not replace review of the cgo code.
+* Run `go vet`, which includes the [cgocall analyzer](https://pkg.go.dev/golang.org/x/tools/go/analysis/passes/cgocall) for detecting some violations of the pointer passing rules.
+* Keep `import "C"` in its own small package (see General) and do not expose C types in its exported API, because the same C type is a different Go type in each package.
+
 ## .NET
 
 * Follow .NET's [Native interoperability best practices](https://learn.microsoft.com/dotnet/standard/native-interop/best-practices)
